@@ -1,0 +1,6 @@
+{
+  "name": "Metro Vice",
+  "description": "Otwarty świat 3D w stylu GTA z misjami, pościgami policyjnymi, cyklem dnia i nocy, zaawansowaną personalizacją postaci i pojazdów oraz pełnym trybem offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

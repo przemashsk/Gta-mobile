@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Metro Vice</string>
+    <string name="tagline">OPEN WORLD 3D • OFFLINE READY</string>
+    <string name="btn_play_city">WEJDŹ DO MIASTA</string>
+    <string name="btn_garage">WARSZTAT 3D</string>
+    <string name="btn_wardrobe">GARDEROBA 3D</string>
+    <string name="btn_missions">MISJE</string>
+    <string name="btn_settings">USTAWIENIA</string>
+    <string name="btn_back">Wróć</string>
+    <string name="btn_resume">Wznów grę</string>
+    <string name="btn_main_menu">Menu główne</string>
+    <string name="label_offline_badge">TRYB OFFLINE AKTYWNY</string>
+    <string name="label_wanted">POŚCIG</string>
+    <string name="label_evading">ZGUBIENIE POŚCIGU</string>
+    <string name="label_busted">ZŁAPANY!</string>
+    <string name="label_wasted">NOKAUT!</string>
+    <string name="label_mission_complete">MISJA UKOŃCZONA!</string>
+    <string name="label_mission_failed">MISJA NIEUDANA</string>
+</resources>
