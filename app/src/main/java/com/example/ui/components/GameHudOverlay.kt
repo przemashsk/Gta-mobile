@@ -25,9 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
@@ -71,6 +74,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,15 +196,18 @@ fun GameHudOverlay(
         ) {
             val isNarrow = maxWidth < 430.dp
             val isLandscape = maxWidth > maxHeight
+            val isShortLandscape = isLandscape && maxHeight < 460.dp
             val radarSize = when {
-                isNarrow -> 92.dp
-                isLandscape -> 108.dp
-                else -> 118.dp
+                isShortLandscape -> 78.dp
+                isNarrow -> 88.dp
+                isLandscape -> 104.dp
+                else -> 114.dp
             }
             val joySize = when {
+                isShortLandscape -> 104.dp
                 isNarrow -> 116.dp
-                isLandscape -> 124.dp
-                else -> 138.dp
+                isLandscape -> 122.dp
+                else -> 136.dp
             }
 
             // TOP BAR: Minimap + Vitals (Left) | Mission/Banner (Center on wide) | Cash + Camera + Pause (Right)
@@ -260,6 +267,8 @@ fun GameHudOverlay(
                                 text = "$$cash",
                                 style = if (isNarrow) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                                 color = MintCash,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                             )
                         }
@@ -335,13 +344,13 @@ fun GameHudOverlay(
                 }
             }
 
-            // On narrow portrait screens, place Mission & Banner neatly below top bar so nothing squeezes
+            // On narrow portrait screens, place Mission & Banner neatly below top bar so nothing overlaps radar/vitals
             if (isNarrow) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(top = 138.dp),
+                        .padding(top = radarSize + 56.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -358,7 +367,8 @@ fun GameHudOverlay(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 98.dp)
-                        .width(250.dp)
+                        .widthIn(max = 276.dp)
+                        .fillMaxWidth(0.75f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -394,7 +404,12 @@ fun GameHudOverlay(
                                         text = lbl,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White,
-                                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 7.dp, horizontal = 2.dp)
                                     )
                                 }
                             }
@@ -408,7 +423,7 @@ fun GameHudOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (hud.inVehicle) 146.dp else 132.dp),
+                    .padding(bottom = if (isShortLandscape) 122.dp else if (hud.inVehicle) 146.dp else 132.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -420,7 +435,7 @@ fun GameHudOverlay(
                     ) {
                         Icon(Icons.Default.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("MISJA: ${mission.title}", fontWeight = FontWeight.Bold)
+                        Text("MISJA: ${mission.title}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -432,7 +447,7 @@ fun GameHudOverlay(
                     ) {
                         Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("WARSZTAT 3D", fontWeight = FontWeight.Bold)
+                        Text("WARSZTAT 3D", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -575,11 +590,14 @@ fun GameHudOverlay(
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, NeonCyan.copy(alpha = 0.6f)),
                         modifier = Modifier
-                            .width(340.dp)
+                            .widthIn(max = 360.dp)
+                            .fillMaxWidth()
                             .padding(16.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -764,6 +782,8 @@ private fun SpeedometerPill(hud: HudSnapshot) {
             text = "${hud.speedKmh} KM/H • ${hud.vehicleName}",
             style = MaterialTheme.typography.labelSmall,
             color = NeonCyan,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }

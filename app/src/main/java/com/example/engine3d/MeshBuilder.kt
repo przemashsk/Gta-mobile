@@ -88,23 +88,23 @@ class MeshBuilder(initialCapacityFloats: Int = 8192) {
             val y0 = cy + ny0 * radius; val z0 = cz + nz0 * radius
             val y1 = cy + ny1 * radius; val z1 = cz + nz1 * radius
 
-            // Side tread
+            // Side tread (outward CCW normal)
             addQuad(
                 cx - hx, y0, z0,
-                cx + hx, y0, z0,
-                cx + hx, y1, z1,
                 cx - hx, y1, z1,
+                cx + hx, y1, z1,
+                cx + hx, y0, z0,
                 0f, (ny0 + ny1) * 0.5f, (nz0 + nz1) * 0.5f,
-                r * 0.65f, g * 0.65f, b * 0.65f
+                r * 0.72f, g * 0.72f, b * 0.72f
             )
-            // Right cap
+            // Right cap (+X outward)
             pushVertex(cx + hx, cy, cz, 1f, 0f, 0f, r, g, b)
-            pushVertex(cx + hx, y1, z1, 1f, 0f, 0f, r, g, b)
             pushVertex(cx + hx, y0, z0, 1f, 0f, 0f, r, g, b)
-            // Left cap
+            pushVertex(cx + hx, y1, z1, 1f, 0f, 0f, r, g, b)
+            // Left cap (-X outward)
             pushVertex(cx - hx, cy, cz, -1f, 0f, 0f, r, g, b)
-            pushVertex(cx - hx, y0, z0, -1f, 0f, 0f, r, g, b)
             pushVertex(cx - hx, y1, z1, -1f, 0f, 0f, r, g, b)
+            pushVertex(cx - hx, y0, z0, -1f, 0f, 0f, r, g, b)
         }
     }
 

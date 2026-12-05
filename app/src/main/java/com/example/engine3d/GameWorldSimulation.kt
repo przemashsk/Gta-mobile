@@ -443,6 +443,20 @@ class GameWorldSimulation(
         // Update AI Traffic & Police Cars
         stepAiVehicles(dt)
 
+        // Resolve full Oriented Bounding Box collisions between all vehicles
+        resolveAllCarCollisions()
+
+        // Keep player coordinates synced with driven car or push on-foot player out of car bodies
+        if (activeCarIndex >= 0) {
+            cars.getOrNull(activeCarIndex)?.let {
+                playerX = it.x
+                playerZ = it.z
+                playerYawDeg = it.yawDeg
+            }
+        } else {
+            resolvePointAgainstCars(0.45f)
+        }
+
         // Update Pedestrians
         stepPedestrians(dt)
 
@@ -450,7 +464,7 @@ class GameWorldSimulation(
         val garageDist = hypot(playerX - (-72f), playerZ - (-56f))
         if (garageDist < 7.5f && (wantedStars > 0 || playerHealth < 98f)) {
             clearWantedCheatOrPaySpray()
-            showBanner("LAKIEROWNIA: Naprawa i czysty kartoteka!", true)
+            showBanner("LAKIEROWNIA: Naprawa i czysta kartoteka!", true)
         }
 
         // Wanted Pursuit & Evasion logic
@@ -576,35 +590,6 @@ class GameWorldSimulation(
         }
         car.x = resolved.first
         car.z = resolved.second
-
-        // Car-to-car collisions & police triggers
-        for (i in cars.indices) {
-            if (i == activeCarIndex) continue
-            val other = cars[i]
-            val dx = car.x - other.x
-            val dz = car.z - other.z
-            val dist = hypot(dx, dz)
-            val minSep = 2.6f
-            if (dist < minSep && dist > 0.001f) {
-                val push = (minSep - dist) * 0.55f
-                car.x += (dx / dist) * push
-                car.z += (dz / dist) * push
-                other.x -= (dx / dist) * push
-                other.z -= (dz / dist) * push
-                val impactSpeed = abs(car.speed)
-                if (impactSpeed > 15f) {
-                    car.speed *= 0.65f
-                    other.speed *= 0.4f
-                    if (other.isPolice) {
-                        raiseWanted(2, "Taranowanie radiowozu!")
-                    } else if (impactSpeed > 22f) {
-                        raiseWanted(1, "Niebezpieczna kolizja")
-                    }
-                }
-            }
-        }
-
-        // Sync player coordinates with driven vehicle
         playerX = car.x
         playerZ = car.z
         playerYawDeg = car.yawDeg
@@ -612,49 +597,78 @@ class GameWorldSimulation(
 
     private fun stepAiVehicles(dt: Float) {
         val roadLines = CityWorldBuilder.ROAD_LINES
+
+        // Determine which police cars are closest so only a fair number pursue based on wantedStars
+        val maxActiveChasers = when (wantedStars) {
+            0 -> 0
+            1 -> 2
+            2 -> 3
+            else -> 4
+        }
+        val chasingPoliceIds: Set<Int> = if (maxActiveChasers > 0) {
+            cars.filter { it.isPolice }
+                .sortedBy { hypot(it.x - playerX, it.z - playerZ) }
+                .take(maxActiveChasers)
+                .map { it.id }
+                .toSet()
+        } else emptySet()
+
         for (i in cars.indices) {
             if (i == activeCarIndex) continue
             val car = cars[i]
 
             if (car.isPolice) {
                 car.sirenPhase += dt * 14f
-                if (wantedStars > 0) {
-                    // Active Police Pursuit AI
+                if (wantedStars > 0 && car.id in chasingPoliceIds) {
                     val dx = playerX - car.x
                     val dz = playerZ - car.z
                     val dist = hypot(dx, dz)
 
-                    // Respawn far police closer if player drove across city
-                    if (dist > 185f) {
+                    // Only reposition far cruisers at 3+ stars when not already evading
+                    if (dist > 200f && wantedStars >= 3 && !isEvading) {
                         val angle = rng.nextFloat() * 6.28f
-                        val spawnX = (playerX + cos(angle) * 95f).coerceIn(-216f, 216f)
-                        val spawnZ = (playerZ + sin(angle) * 95f).coerceIn(-216f, 216f)
-                        val snapX = roadLines.minByOrNull { abs(it - spawnX) } ?: spawnX
-                        car.x = snapX
+                        val spawnX = (playerX + cos(angle) * 135f).coerceIn(-216f, 216f)
+                        val spawnZ = (playerZ + sin(angle) * 135f).coerceIn(-216f, 216f)
+                        car.x = roadLines.minByOrNull { abs(it - spawnX) } ?: spawnX
                         car.z = spawnZ
+                        car.speed = 12f
                     } else {
                         val desiredYaw = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
                         val diff = shortestAngleDiff(car.yawDeg, desiredYaw)
-                        car.yawDeg = (car.yawDeg + diff.coerceIn(-110f * dt, 110f * dt)) % 360f
+                        val maxTurn = (68f + wantedStars * 8f) * dt
+                        car.yawDeg = (car.yawDeg + diff.coerceIn(-maxTurn, maxTurn)) % 360f
                         car.steerDeg = diff.coerceIn(-24f, 24f)
-                        val targetSpd = (22f + wantedStars * 3.8f).coerceAtMost(37f)
-                        car.speed += (targetSpd - car.speed) * 2.4f * dt
+
+                        // Fair speed scaling so player cars can outrun 1-2 star chases cleanly
+                        val chaseSpeed = when (wantedStars) {
+                            1 -> 19f
+                            2 -> 23f
+                            3 -> 26.5f
+                            4 -> 30f
+                            else -> 33.5f
+                        }
+                        // Slow down slightly when very close instead of relentlessly pinning
+                        val targetSpd = if (dist < 6.5f) 8f else chaseSpeed
+                        car.isBraking = targetSpd < car.speed - 2f
+                        car.speed += (targetSpd - car.speed) * 2.0f * dt
+
                         val rad = Math.toRadians(car.yawDeg.toDouble())
                         val nx = car.x + sin(rad).toFloat() * car.speed * dt
                         val nz = car.z + cos(rad).toFloat() * car.speed * dt
-                        val resolved = resolvePointCollision(nx, nz, 1.3f)
-                        if (abs(resolved.first - nx) > 0.1f || abs(resolved.second - nz) > 0.1f) {
-                            // Obstacle bounce turn
-                            car.yawDeg += 75f * dt * 10f
+                        val resolved = resolvePointCollision(nx, nz, car.tuning.model.width * 0.56f)
+                        if (abs(resolved.first - nx) > 0.08f || abs(resolved.second - nz) > 0.08f) {
+                            car.yawDeg = (car.yawDeg + 95f * dt) % 360f
+                            car.speed *= 0.6f
                         }
                         car.x = resolved.first
                         car.z = resolved.second
 
-                        // Police damage/ramming if very close
-                        if (dist < 3.2f && activeCarIndex >= 0) {
-                            playerArmor = (playerArmor - dt * 4f).coerceAtLeast(0f)
+                        // Gentle collision damage only at 2+ stars
+                        if (wantedStars >= 2 && dist < 3.4f && activeCarIndex >= 0 && car.speed > 12f) {
+                            val dmg = dt * (1.2f * wantedStars)
+                            playerArmor = (playerArmor - dmg).coerceAtLeast(0f)
                             if (playerArmor <= 0f) {
-                                playerHealth = (playerHealth - dt * 7f).coerceAtLeast(0f)
+                                playerHealth = (playerHealth - dmg * 0.8f).coerceAtLeast(0f)
                             }
                         }
                     }
@@ -662,9 +676,9 @@ class GameWorldSimulation(
                 }
             }
 
-            // Standard grid patrol for civilian cars & calm police cruisers
             if (car.isPlayerPersonal) {
                 car.speed *= (1f - 3f * dt).coerceAtLeast(0f)
+                car.isBraking = false
                 continue
             }
 
@@ -685,18 +699,184 @@ class GameWorldSimulation(
             val desiredYaw = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
             val diff = shortestAngleDiff(car.yawDeg, desiredYaw)
             car.yawDeg = (car.yawDeg + diff.coerceIn(-95f * dt, 95f * dt)) % 360f
-            val distToPlayer = hypot(playerX - car.x, playerZ - car.z)
-            val targetSpeed = if (distToPlayer < 8f) 0f else 11.5f
-            car.isBraking = targetSpeed == 0f
-            car.speed += (targetSpeed - car.speed) * 3f * dt
 
+            // Look-ahead obstacle check for other cars and the player
             val rad = Math.toRadians(car.yawDeg.toDouble())
-            val nx = car.x + sin(rad).toFloat() * car.speed * dt
-            val nz = car.z + cos(rad).toFloat() * car.speed * dt
-            val resolved = resolvePointCollision(nx, nz, 1.2f)
+            val fwdX = sin(rad).toFloat()
+            val fwdZ = cos(rad).toFloat()
+            var obstacleAhead = hypot(playerX - (car.x + fwdX * 5.5f), playerZ - (car.z + fwdZ * 5.5f)) < 4.5f
+            if (!obstacleAhead) {
+                for (j in cars.indices) {
+                    if (j == i) continue
+                    val other = cars[j]
+                    val relX = other.x - car.x
+                    val relZ = other.z - car.z
+                    val forwardProj = relX * fwdX + relZ * fwdZ
+                    if (forwardProj in 1.5f..11.5f) {
+                        val sideDist = abs(relX * (-fwdZ) + relZ * fwdX)
+                        if (sideDist < 2.6f) {
+                            obstacleAhead = true
+                            break
+                        }
+                    }
+                }
+            }
+
+            val targetSpeed = if (obstacleAhead) 0f else 11.5f
+            car.isBraking = obstacleAhead
+            car.speed += (targetSpeed - car.speed) * (if (obstacleAhead) 5.5f else 2.8f) * dt
+
+            val nx = car.x + fwdX * car.speed * dt
+            val nz = car.z + fwdZ * car.speed * dt
+            val resolved = resolvePointCollision(nx, nz, car.tuning.model.width * 0.54f)
             car.x = resolved.first
             car.z = resolved.second
         }
+    }
+
+    private fun resolveAllCarCollisions() {
+        for (i in 0 until cars.size) {
+            val a = cars[i]
+            for (j in i + 1 until cars.size) {
+                val b = cars[j]
+                // Quick broadphase reject
+                if (abs(a.x - b.x) > 6.5f || abs(a.z - b.z) > 6.5f) continue
+
+                val mtv = computeObbMtv(a, b) ?: continue
+                val nx = mtv.first
+                val nz = mtv.second
+                val depth = mtv.third
+
+                val aIsPlayer = (i == activeCarIndex)
+                val bIsPlayer = (j == activeCarIndex)
+
+                // Separate vehicles cleanly with zero overlap
+                val aWeight = when {
+                    aIsPlayer -> 0.45f
+                    bIsPlayer -> 0.55f
+                    a.isPlayerPersonal -> 0.3f
+                    else -> 0.5f
+                }
+                val bWeight = 1f - aWeight
+                a.x += nx * depth * aWeight
+                a.z += nz * depth * aWeight
+                b.x -= nx * depth * bWeight
+                b.z -= nz * depth * bWeight
+
+                // Resolve building bounds after push
+                val resA = resolvePointCollision(a.x, a.z, a.tuning.model.width * 0.52f)
+                a.x = resA.first; a.z = resA.second
+                val resB = resolvePointCollision(b.x, b.z, b.tuning.model.width * 0.52f)
+                b.x = resB.first; b.z = resB.second
+
+                // Velocity damping & wanted trigger on hard player impact
+                val aRad = Math.toRadians(a.yawDeg.toDouble())
+                val bRad = Math.toRadians(b.yawDeg.toDouble())
+                val aVx = sin(aRad).toFloat() * a.speed
+                val aVz = cos(aRad).toFloat() * a.speed
+                val bVx = sin(bRad).toFloat() * b.speed
+                val bVz = cos(bRad).toFloat() * b.speed
+                val relSpeed = hypot(aVx - bVx, aVz - bVz)
+
+                if (aIsPlayer || bIsPlayer) {
+                    val playerCar = if (aIsPlayer) a else b
+                    val otherCar = if (aIsPlayer) b else a
+                    if (relSpeed > 5f) {
+                        playerCar.speed *= 0.68f
+                        playerCar.vx *= 0.60f
+                        playerCar.vz *= 0.60f
+                        otherCar.speed *= 0.40f
+                    }
+                    if (otherCar.isPolice && relSpeed > 17f) {
+                        raiseWanted(2, "Taranowanie radiowozu!")
+                    } else if (!otherCar.isPolice && relSpeed > 26f) {
+                        raiseWanted(1, "Niebezpieczna kolizja")
+                    }
+                } else if (relSpeed > 3f) {
+                    a.speed *= 0.45f
+                    b.speed *= 0.45f
+                }
+            }
+        }
+    }
+
+    // 2D SAT Minimum Translation Vector separating car A from car B (returns unit normal nx, nz + overlap depth)
+    private fun computeObbMtv(a: WorldCar, b: WorldCar): Triple<Float, Float, Float>? {
+        val aRad = Math.toRadians(a.yawDeg.toDouble())
+        val aFx = sin(aRad).toFloat(); val aFz = cos(aRad).toFloat()
+        val aRx = -aFz; val aRz = aFx
+        val aHalfW = a.tuning.model.width * 0.5f
+        val aHalfL = a.tuning.model.length * 0.5f
+
+        val bRad = Math.toRadians(b.yawDeg.toDouble())
+        val bFx = sin(bRad).toFloat(); val bFz = cos(bRad).toFloat()
+        val bRx = -bFz; val bRz = bFx
+        val bHalfW = b.tuning.model.width * 0.5f
+        val bHalfL = b.tuning.model.length * 0.5f
+
+        val dx = a.x - b.x
+        val dz = a.z - b.z
+
+        var minOverlap = Float.MAX_VALUE
+        var bestAxisX = 0f
+        var bestAxisZ = 0f
+
+        val axesX = floatArrayOf(aRx, aFx, bRx, bFx)
+        val axesZ = floatArrayOf(aRz, aFz, bRz, bFz)
+
+        for (k in 0 until 4) {
+            val ax = axesX[k]
+            val az = axesZ[k]
+            val projA = abs(ax * aRx + az * aRz) * aHalfW + abs(ax * aFx + az * aFz) * aHalfL
+            val projB = abs(ax * bRx + az * bRz) * bHalfW + abs(ax * bFx + az * bFz) * bHalfL
+            val dist = abs(dx * ax + dz * az)
+            val overlap = projA + projB - dist
+            if (overlap <= 0f) return null
+            if (overlap < minOverlap) {
+                minOverlap = overlap
+                val sign = if (dx * ax + dz * az >= 0f) 1f else -1f
+                bestAxisX = ax * sign
+                bestAxisZ = az * sign
+            }
+        }
+        return Triple(bestAxisX, bestAxisZ, minOverlap)
+    }
+
+    private fun resolvePointAgainstCars(radius: Float) {
+        val adj = pushPointOutOfCars(playerX, playerZ, radius)
+        playerX = adj.first
+        playerZ = adj.second
+    }
+
+    private fun pushPointOutOfCars(px: Float, pz: Float, radius: Float): Pair<Float, Float> {
+        var rxPos = px
+        var rzPos = pz
+        for (car in cars) {
+            if (abs(rxPos - car.x) > 4f || abs(rzPos - car.z) > 4f) continue
+            val rad = Math.toRadians(car.yawDeg.toDouble())
+            val fx = sin(rad).toFloat(); val fz = cos(rad).toFloat()
+            val rx = -fz; val rz = fx
+            val dx = rxPos - car.x
+            val dz = rzPos - car.z
+            val localRight = dx * rx + dz * rz
+            val localFwd = dx * fx + dz * fz
+            val hw = car.tuning.model.width * 0.5f + radius
+            val hl = car.tuning.model.length * 0.5f + radius
+            if (abs(localRight) < hw && abs(localFwd) < hl) {
+                val penR = hw - abs(localRight)
+                val penF = hl - abs(localFwd)
+                if (penR < penF) {
+                    val s = if (localRight >= 0f) 1f else -1f
+                    rxPos += rx * penR * s
+                    rzPos += rz * penR * s
+                } else {
+                    val s = if (localFwd >= 0f) 1f else -1f
+                    rxPos += fx * penF * s
+                    rzPos += fz * penF * s
+                }
+            }
+        }
+        return rxPos to rzPos
     }
 
     private fun stepPedestrians(dt: Float) {
@@ -705,17 +885,18 @@ class GameWorldSimulation(
                 val dx = playerX - ped.x
                 val dz = playerZ - ped.z
                 val d = hypot(dx, dz)
-                if (d < 55f && d > 1.2f) {
+                if (d < 40f && d > 1.3f) {
                     ped.yawDeg = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
                     val rad = Math.toRadians(ped.yawDeg.toDouble())
-                    val nx = ped.x + sin(rad).toFloat() * 5.2f * dt
-                    val nz = ped.z + cos(rad).toFloat() * 5.2f * dt
+                    val nx = ped.x + sin(rad).toFloat() * 4.2f * dt
+                    val nz = ped.z + cos(rad).toFloat() * 4.2f * dt
                     val res = resolvePointCollision(nx, nz, 0.4f)
-                    ped.x = res.first
-                    ped.z = res.second
-                    ped.walkPhase += dt * 12f
-                    if (d < 2.2f && activeCarIndex < 0) {
-                        playerHealth = (playerHealth - dt * 12f).coerceAtLeast(0f)
+                    val carFree = pushPointOutOfCars(res.first, res.second, 0.4f)
+                    ped.x = carFree.first
+                    ped.z = carFree.second
+                    ped.walkPhase += dt * 11f
+                    if (d < 2.1f && activeCarIndex < 0) {
+                        playerHealth = (playerHealth - dt * 6f).coerceAtLeast(0f)
                     }
                     continue
                 }
@@ -728,19 +909,20 @@ class GameWorldSimulation(
             if (abs(res.first - nx) > 0.05f || abs(res.second - nz) > 0.05f || rng.nextFloat() < 0.008f) {
                 ped.yawDeg = (ped.yawDeg + 90f + rng.nextFloat() * 90f) % 360f
             } else {
-                ped.x = res.first
-                ped.z = res.second
+                val carFree = pushPointOutOfCars(res.first, res.second, 0.4f)
+                ped.x = carFree.first
+                ped.z = carFree.second
             }
             ped.walkPhase += dt * 7f
         }
     }
 
     private fun stepWantedSystem(dt: Float) {
-        // Speeding past a police cruiser raises 1 star
+        // Speeding right past a police cruiser raises 1 star
         if (activeCarIndex >= 0 && wantedStars == 0) {
             val playerSpeed = abs(cars[activeCarIndex].speed)
-            if (playerSpeed > 28f) {
-                val nearCop = cars.any { it.isPolice && hypot(it.x - playerX, it.z - playerZ) < 22f }
+            if (playerSpeed > 34f) {
+                val nearCop = cars.any { it.isPolice && hypot(it.x - playerX, it.z - playerZ) < 16f }
                 if (nearCop) {
                     raiseWanted(1, "Przekroczenie prędkości!")
                 }
@@ -758,20 +940,20 @@ class GameWorldSimulation(
 
             val minPoliceDist = minOf(closestCopDist, closestOfficerDist)
 
-            // Busted check if slow/stopped right next to police
+            // Busted check only if stopped right next to police
             val playerSpeed = if (activeCarIndex >= 0) abs(cars[activeCarIndex].speed) else 0f
-            if (minPoliceDist < 7.5f && playerSpeed < 2.5f) {
+            if (minPoliceDist < 5.5f && playerSpeed < 1.5f) {
                 bustTimer += dt
-                if (bustTimer >= 3.2f) {
+                if (bustTimer >= 4.5f) {
                     handleBustedOrWasted(wasBusted = true)
                     return
                 }
             } else {
-                bustTimer = (bustTimer - dt * 1.5f).coerceAtLeast(0f)
+                bustTimer = (bustTimer - dt * 1.8f).coerceAtLeast(0f)
             }
 
-            // Evasion check
-            if (minPoliceDist > 42f) {
+            // Fair evasion check
+            if (minPoliceDist > 36f) {
                 isEvading = true
                 evadeTimer -= dt
                 if (evadeTimer <= 0f) {
@@ -783,7 +965,7 @@ class GameWorldSimulation(
                 }
             } else {
                 isEvading = false
-                evadeTimer = 10f + wantedStars * 2f
+                evadeTimer = 5.5f + wantedStars * 1.2f
             }
         }
 
@@ -908,7 +1090,7 @@ class GameWorldSimulation(
             nitro = nitroAmount,
             wantedStars = wantedStars,
             isEvading = isEvading,
-            bustProgress = (bustTimer / 3.2f).coerceIn(0f, 1f),
+            bustProgress = (bustTimer / 4.5f).coerceIn(0f, 1f),
             canEnterVehicle = canEnter,
             nearGarageBay = nearGarage,
             nearbyMission = nearbyMission,

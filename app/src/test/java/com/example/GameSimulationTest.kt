@@ -116,4 +116,23 @@ class GameSimulationTest {
         repeat(30) { sim.step(0.03f) }
         assertTrue("Expected car to curve screen-right (-X), startX=$startX, now=${sim.cars[0].x}", sim.cars[0].x < startX - 0.5f)
     }
+
+    @Test
+    fun carsCollideBumperToBumperWithoutClippingInside() {
+        val world = CityWorldBuilder.build()
+        val sim = GameWorldSimulation(world.colliders) {}
+        val playerCar = sim.cars[0]
+        val otherCar = sim.cars[1]
+        playerCar.x = 0f; playerCar.z = 0f; playerCar.yawDeg = 0f
+        otherCar.x = 0f; otherCar.z = 7f; otherCar.yawDeg = 0f; otherCar.speed = 0f
+
+        sim.playerX = 0f; sim.playerZ = 0f
+        sim.toggleEnterExitVehicle()
+        sim.controls = InputControls(throttle = 1f)
+        repeat(45) { sim.step(0.03f) }
+
+        val minLengthGap = (playerCar.tuning.model.length + otherCar.tuning.model.length) * 0.5f - 0.15f
+        val dist = kotlin.math.hypot(playerCar.x - otherCar.x, playerCar.z - otherCar.z)
+        assertTrue("Cars clipped inside each other! dist=$dist, expected >= $minLengthGap", dist >= minLengthGap)
+    }
 }

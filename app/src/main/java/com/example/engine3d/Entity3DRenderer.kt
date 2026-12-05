@@ -84,7 +84,7 @@ class Entity3DRenderer {
         rimR: Float, rimG: Float, rimB: Float,
         rimStyle: RimStyle
     ) {
-        // Tire
+        // Rubber Tire
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, carX, carY, carZ)
         Matrix.rotateM(modelMatrix, 0, carYawDeg, 0f, 1f, 0f)
@@ -95,16 +95,16 @@ class Entity3DRenderer {
 
         GLES20.glUniformMatrix4fv(shader.uModelMatrixLoc, 1, false, modelMatrix, 0)
         GLES20.glUniformMatrix4fv(shader.uMvpMatrixLoc, 1, false, mvpMatrix, 0)
-        GLES20.glUniform4f(shader.uOverrideColorLoc, 0.08f, 0.08f, 0.10f, 1f)
+        GLES20.glUniform4f(shader.uOverrideColorLoc, 0.06f, 0.06f, 0.08f, 1f)
         GLES20.glUniform1f(shader.uEmissiveBoostLoc, 0f)
-        GLES20.glUniform1f(shader.uSpecularStrengthLoc, 0.12f)
+        GLES20.glUniform1f(shader.uSpecularStrengthLoc, 0.14f)
         GLES20.glUniform1f(shader.uAlphaLoc, 1f)
         unitWheel.draw(shader)
 
-        // Rim hub
+        // Alloy Rim Dish
         val rimScale = when (rimStyle) {
             RimStyle.FIVE_SPOKE -> 0.58f
-            RimStyle.DEEP_DISH -> 0.66f
+            RimStyle.DEEP_DISH -> 0.65f
             RimStyle.TURBO_FAN -> 0.70f
         }
         Matrix.setIdentityM(modelMatrix, 0)
@@ -112,14 +112,30 @@ class Entity3DRenderer {
         Matrix.rotateM(modelMatrix, 0, carYawDeg, 0f, 1f, 0f)
         Matrix.translateM(modelMatrix, 0, localX, localY, localZ)
         Matrix.rotateM(modelMatrix, 0, steerDeg, 0f, 1f, 0f)
-        Matrix.scaleM(modelMatrix, 0, width * 1.06f, radius * 2f * rimScale, radius * 2f * rimScale)
+        Matrix.scaleM(modelMatrix, 0, width * 1.04f, radius * 2f * rimScale, radius * 2f * rimScale)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
 
         GLES20.glUniformMatrix4fv(shader.uModelMatrixLoc, 1, false, modelMatrix, 0)
         GLES20.glUniformMatrix4fv(shader.uMvpMatrixLoc, 1, false, mvpMatrix, 0)
         GLES20.glUniform4f(shader.uOverrideColorLoc, rimR, rimG, rimB, 1f)
-        GLES20.glUniform1f(shader.uEmissiveBoostLoc, 0.05f)
-        GLES20.glUniform1f(shader.uSpecularStrengthLoc, 0.85f)
+        GLES20.glUniform1f(shader.uEmissiveBoostLoc, 0.08f)
+        GLES20.glUniform1f(shader.uSpecularStrengthLoc, 0.90f)
+        unitWheel.draw(shader)
+
+        // Center Hub Cap / Lug Contrast
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, carX, carY, carZ)
+        Matrix.rotateM(modelMatrix, 0, carYawDeg, 0f, 1f, 0f)
+        Matrix.translateM(modelMatrix, 0, localX, localY, localZ)
+        Matrix.rotateM(modelMatrix, 0, steerDeg, 0f, 1f, 0f)
+        Matrix.scaleM(modelMatrix, 0, width * 1.07f, radius * 0.42f, radius * 0.42f)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+
+        GLES20.glUniformMatrix4fv(shader.uModelMatrixLoc, 1, false, modelMatrix, 0)
+        GLES20.glUniformMatrix4fv(shader.uMvpMatrixLoc, 1, false, mvpMatrix, 0)
+        GLES20.glUniform4f(shader.uOverrideColorLoc, 0.14f, 0.16f, 0.22f, 1f)
+        GLES20.glUniform1f(shader.uEmissiveBoostLoc, 0f)
+        GLES20.glUniform1f(shader.uSpecularStrengthLoc, 0.6f)
         unitWheel.draw(shader)
     }
 
@@ -143,80 +159,122 @@ class Entity3DRenderer {
         val w = tuning.model.width
         val l = tuning.model.length
         val h = tuning.model.height
-        val bodyH = h * 0.46f
-        val wheelR = if (tuning.model == VehicleModel.TITAN_SUV) 0.44f else 0.36f
+        val bodyH = h * 0.44f
+        val wheelR = if (tuning.model == VehicleModel.TITAN_SUV) 0.44f else 0.37f
+        val wheelW = 0.28f
+        val wx = w * 0.47f
+        val wz = l * 0.31f
 
-        // Neon Underglow plane (transparent additive/emissive glow under chassis)
+        // Neon Underglow tucked cleanly inside wheelbase on the ground (no tire slicing)
         if (tuning.underglow != NeonUnderglow.NONE) {
             val (nr, ng, nb) = argbToRgb(tuning.underglow.colorArgb)
-            val glowAlpha = 0.28f + 0.42f * nightFactor
+            val glowAlpha = 0.32f + 0.44f * nightFactor
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glDepthMask(false)
             drawBox(
-                shader, vpMatrix, x, y + 0.05f, z, yawDeg,
-                w * 1.12f, 0.03f, l * 0.96f,
+                shader, vpMatrix, x, y + 0.025f, z, yawDeg,
+                w * 0.74f, 0.015f, l * 0.78f,
                 nr, ng, nb,
-                emissive = 0.95f, specular = 0f, alpha = glowAlpha
+                emissive = 1.0f, specular = 0f, alpha = glowAlpha
             )
+            GLES20.glDepthMask(true)
             GLES20.glDisable(GLES20.GL_BLEND)
         }
 
-        // Main lower body chassis
+        // Inner dark wheel-well chassis core (narrower than wheels so tires stand clear!)
+        val coreW = w * 0.64f
         drawBox(
             shader, vpMatrix, x, y, z, yawDeg,
-            w, bodyH, l,
-            pr, pg, pb,
-            specular = spec,
-            localOffsetY = wheelR + bodyH * 0.38f
+            coreW, bodyH * 0.88f, l * 0.94f,
+            0.09f, 0.10f, 0.13f,
+            specular = 0.1f,
+            localOffsetY = wheelR * 0.78f + bodyH * 0.42f
         )
 
-        // Police side doors accent or Racing Stripe
-        if (isPolice) {
+        // Upper sculpted fender/hood/trunk body deck sitting cleanly ABOVE the wheel arches
+        val upperBodyH = bodyH * 0.54f
+        val upperBodyY = wheelR * 1.56f + upperBodyH * 0.5f
+        drawBox(
+            shader, vpMatrix, x, y, z, yawDeg,
+            w, upperBodyH, l,
+            pr, pg, pb,
+            specular = spec,
+            localOffsetY = upperBodyY
+        )
+
+        // Center side rocker skirts & doors between front and rear wheel arches
+        val doorLen = (wz * 2f) - (wheelR * 2.55f)
+        val doorH = bodyH * 0.58f
+        val doorY = wheelR * 0.70f + doorH * 0.5f
+        drawBox(
+            shader, vpMatrix, x, y, z, yawDeg,
+            w * 0.98f, doorH, doorLen.coerceAtLeast(1.1f),
+            if (isPolice) 0.95f else pr,
+            if (isPolice) 0.96f else pg,
+            if (isPolice) 1.00f else pb,
+            specular = spec,
+            localOffsetY = doorY
+        )
+
+        // Front & Rear Bumpers (between/beyond wheels)
+        drawBox(
+            shader, vpMatrix, x, y, z, yawDeg,
+            w * 0.96f, doorH * 0.85f, l * 0.11f,
+            0.12f, 0.13f, 0.17f,
+            specular = 0.45f,
+            localOffsetY = doorY,
+            localOffsetZ = l * 0.455f
+        )
+        drawBox(
+            shader, vpMatrix, x, y, z, yawDeg,
+            w * 0.96f, doorH * 0.85f, l * 0.11f,
+            0.12f, 0.13f, 0.17f,
+            specular = 0.45f,
+            localOffsetY = doorY,
+            localOffsetZ = -l * 0.455f
+        )
+
+        // Racing Stripe along hood & trunk
+        if (!isPolice) {
             drawBox(
                 shader, vpMatrix, x, y, z, yawDeg,
-                w + 0.04f, bodyH * 0.85f, l * 0.42f,
-                0.95f, 0.96f, 1.0f,
-                specular = 0.6f,
-                localOffsetY = wheelR + bodyH * 0.38f
-            )
-        } else {
-            drawBox(
-                shader, vpMatrix, x, y, z, yawDeg,
-                w * 0.24f, bodyH + 0.04f, l * 0.98f,
+                w * 0.24f, upperBodyH + 0.03f, l * 0.98f,
                 sr, sg, sb,
                 specular = spec,
-                localOffsetY = wheelR + bodyH * 0.40f
+                localOffsetY = upperBodyY + 0.01f
             )
         }
 
         // Cabin & Windshield
-        val cabinLen = if (tuning.model == VehicleModel.TITAN_SUV) l * 0.62f else l * 0.48f
-        val cabinH = h * 0.44f
-        val cabinZ = if (tuning.model == VehicleModel.TITAN_SUV) -l * 0.04f else -l * 0.05f
+        val cabinLen = if (tuning.model == VehicleModel.TITAN_SUV) l * 0.60f else l * 0.46f
+        val cabinH = h * 0.42f
+        val cabinZ = -l * 0.05f
+        val bodyTopY = upperBodyY + upperBodyH * 0.5f
         drawBox(
             shader, vpMatrix, x, y, z, yawDeg,
-            w * 0.84f, cabinH, cabinLen,
-            0.09f, 0.12f, 0.18f, // Tinted glass cabin
+            w * 0.82f, cabinH, cabinLen,
+            0.09f, 0.12f, 0.18f,
             specular = 0.95f,
-            localOffsetY = wheelR + bodyH + cabinH * 0.35f,
+            localOffsetY = bodyTopY + cabinH * 0.44f,
             localOffsetZ = cabinZ
         )
-        // Roof cap matching primary/secondary color
+        // Roof cap matching primary/police color
         drawBox(
             shader, vpMatrix, x, y, z, yawDeg,
-            w * 0.80f, 0.10f, cabinLen * 0.82f,
+            w * 0.78f, 0.10f, cabinLen * 0.82f,
             if (isPolice) 0.96f else pr,
             if (isPolice) 0.97f else pg,
             if (isPolice) 1.0f else pb,
             specular = spec,
-            localOffsetY = wheelR + bodyH + cabinH * 0.86f,
+            localOffsetY = bodyTopY + cabinH * 0.92f,
             localOffsetZ = cabinZ
         )
 
         // Police Lightbar
         if (isPolice) {
             val leftRed = sin(sirenPhase) > 0f
-            val barY = wheelR + bodyH + cabinH * 0.98f
+            val barY = bodyTopY + cabinH * 1.04f
             drawBox(
                 shader, vpMatrix, x, y, z, yawDeg,
                 w * 0.32f, 0.16f, 0.34f,
@@ -235,7 +293,7 @@ class Entity3DRenderer {
 
         // Spoiler (Visual Tuning)
         if (!isPolice && tuning.spoiler != SpoilerType.NONE) {
-            val spY = wheelR + bodyH * 0.92f + (if (tuning.spoiler == SpoilerType.GT_WING) 0.22f else 0.06f)
+            val spY = bodyTopY + (if (tuning.spoiler == SpoilerType.GT_WING) 0.24f else 0.06f)
             val spH = if (tuning.spoiler == SpoilerType.GT_WING) 0.08f else 0.10f
             val spD = if (tuning.spoiler == SpoilerType.GT_WING) 0.38f else 0.22f
             drawBox(
@@ -256,22 +314,19 @@ class Entity3DRenderer {
 
         // Headlights (+Z front)
         val headEmissive = 0.35f + nightFactor * 0.95f
-        drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.38f, 0.16f, 0.08f, 0.85f, 0.96f, 1.0f,
-            emissive = headEmissive, localOffsetX = -w * 0.32f, localOffsetY = wheelR + bodyH * 0.4f, localOffsetZ = l * 0.50f)
-        drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.38f, 0.16f, 0.08f, 0.85f, 0.96f, 1.0f,
-            emissive = headEmissive, localOffsetX = w * 0.32f, localOffsetY = wheelR + bodyH * 0.4f, localOffsetZ = l * 0.50f)
+        drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.38f, 0.15f, 0.08f, 0.85f, 0.96f, 1.0f,
+            emissive = headEmissive, localOffsetX = -w * 0.32f, localOffsetY = upperBodyY, localOffsetZ = l * 0.50f)
+        drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.38f, 0.15f, 0.08f, 0.85f, 0.96f, 1.0f,
+            emissive = headEmissive, localOffsetX = w * 0.32f, localOffsetY = upperBodyY, localOffsetZ = l * 0.50f)
 
         // Taillights (-Z rear)
         val tailEmissive = if (isBraking) 1.1f else (0.25f + nightFactor * 0.55f)
         drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.42f, 0.15f, 0.08f, 1.0f, 0.12f, 0.18f,
-            emissive = tailEmissive, localOffsetX = -w * 0.32f, localOffsetY = wheelR + bodyH * 0.44f, localOffsetZ = -l * 0.50f)
+            emissive = tailEmissive, localOffsetX = -w * 0.32f, localOffsetY = upperBodyY, localOffsetZ = -l * 0.50f)
         drawBox(shader, vpMatrix, x, y, z, yawDeg, 0.42f, 0.15f, 0.08f, 1.0f, 0.12f, 0.18f,
-            emissive = tailEmissive, localOffsetX = w * 0.32f, localOffsetY = wheelR + bodyH * 0.44f, localOffsetZ = -l * 0.50f)
+            emissive = tailEmissive, localOffsetX = w * 0.32f, localOffsetY = upperBodyY, localOffsetZ = -l * 0.50f)
 
-        // 4 Wheels
-        val wx = w * 0.48f
-        val wz = l * 0.31f
-        val wheelW = 0.28f
+        // 4 Wheels clearly protruding outside the narrow chassis core inside open wheel arches
         drawWheel(shader, vpMatrix, x, y, z, yawDeg, -wx, wheelR, wz, steerDeg, wheelR, wheelW, rr, rg, rb, tuning.rimStyle)
         drawWheel(shader, vpMatrix, x, y, z, yawDeg, wx, wheelR, wz, steerDeg, wheelR, wheelW, rr, rg, rb, tuning.rimStyle)
         drawWheel(shader, vpMatrix, x, y, z, yawDeg, -wx, wheelR, -wz, 0f, wheelR, wheelW, rr, rg, rb, tuning.rimStyle)
@@ -379,10 +434,27 @@ class Entity3DRenderer {
         val pantsR = if (isPoliceOfficer) 0.08f else 0.14f
         val pantsG = if (isPoliceOfficer) 0.15f else 0.16f
         val pantsB = if (isPoliceOfficer) 0.32f else 0.24f
-        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.20f, 0.72f, 0.20f, pantsR, pantsG, pantsB, localOffsetX = -0.13f, localOffsetY = 0.36f, pitchDeg = swing)
-        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.20f, 0.72f, 0.20f, pantsR, pantsG, pantsB, localOffsetX = 0.13f, localOffsetY = 0.36f, pitchDeg = -swing)
-        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.46f, 0.66f, 0.25f, shirtR, shirtG, shirtB, localOffsetY = 1.06f)
-        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.30f, 0.32f, 0.30f, 0.86f, 0.68f, 0.52f, localOffsetY = 1.58f)
+        val skinR = 0.86f
+        val skinG = 0.68f
+        val skinB = 0.52f
+
+        // Legs + Shoes
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.19f, 0.66f, 0.20f, pantsR, pantsG, pantsB, localOffsetX = -0.13f, localOffsetY = 0.41f, pitchDeg = swing)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.19f, 0.66f, 0.20f, pantsR, pantsG, pantsB, localOffsetX = 0.13f, localOffsetY = 0.41f, pitchDeg = -swing)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.20f, 0.12f, 0.26f, 0.10f, 0.10f, 0.12f, localOffsetX = -0.13f, localOffsetY = 0.06f, localOffsetZ = 0.02f, pitchDeg = swing)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.20f, 0.12f, 0.26f, 0.10f, 0.10f, 0.12f, localOffsetX = 0.13f, localOffsetY = 0.06f, localOffsetZ = 0.02f, pitchDeg = -swing)
+
+        // Torso
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.46f, 0.66f, 0.25f, shirtR, shirtG, shirtB, localOffsetY = 1.07f)
+
+        // Arms (sleeves + skin hands)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.15f, 0.46f, 0.16f, shirtR, shirtG, shirtB, localOffsetX = -0.32f, localOffsetY = 1.15f, pitchDeg = -swing * 0.85f)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.15f, 0.46f, 0.16f, shirtR, shirtG, shirtB, localOffsetX = 0.32f, localOffsetY = 1.15f, pitchDeg = swing * 0.85f)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.13f, 0.18f, 0.14f, skinR, skinG, skinB, localOffsetX = -0.32f, localOffsetY = 0.84f, pitchDeg = -swing * 0.85f)
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.13f, 0.18f, 0.14f, skinR, skinG, skinB, localOffsetX = 0.32f, localOffsetY = 0.84f, pitchDeg = swing * 0.85f)
+
+        // Head
+        drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.30f, 0.32f, 0.30f, skinR, skinG, skinB, localOffsetY = 1.58f)
         if (isPoliceOfficer) {
             drawBox(shader, vpMatrix, x, 0f, z, yawDeg, 0.34f, 0.13f, 0.35f, 0.08f, 0.20f, 0.52f, localOffsetY = 1.80f)
         }

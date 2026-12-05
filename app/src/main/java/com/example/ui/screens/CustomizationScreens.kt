@@ -39,9 +39,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,9 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.CharacterConfig
 import com.example.data.model.EyewearStyle
 import com.example.data.model.HairStyle
@@ -70,6 +76,7 @@ import com.example.data.model.VehicleTuning
 import com.example.engine3d.PreviewGlRenderer
 import com.example.ui.VehicleUpgradePart
 import com.example.ui.components.TurntablePreviewGlSurface
+import com.example.ui.theme.JakartaFamily
 import com.example.ui.theme.MintCash
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonMagenta
@@ -93,6 +100,188 @@ private val HAIR_AND_OUTFIT_COLORS = listOf(
     0xFF00B4D8L, 0xFFFF2E93L, 0xFF2CE68BL, 0xFFF4F6FCL,
     0xFF1E2436L, 0xFFFFB800L
 )
+
+@Composable
+private fun ResponsiveStudioTabBar(
+    tabs: List<String>,
+    selectedTab: Int,
+    accentColor: Color,
+    onSelectTab: (Int) -> Unit
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useScrollable = maxWidth < 340.dp || fontScale > 1.15f
+        val compact = maxWidth < 400.dp
+        val labelFontSize = if (compact) 12.5.sp else 13.5.sp
+
+        if (useScrollable) {
+            ScrollableTabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = ViceSurfaceElevated,
+                contentColor = accentColor,
+                edgePadding = 8.dp,
+                indicator = { tabPositions ->
+                    if (selectedTab in tabPositions.indices) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = accentColor
+                        )
+                    }
+                }
+            ) {
+                tabs.forEachIndexed { idx, title ->
+                    Tab(
+                        selected = selectedTab == idx,
+                        onClick = { onSelectTab(idx) },
+                        selectedContentColor = accentColor,
+                        unselectedContentColor = Color.White.copy(alpha = 0.72f)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = labelFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = ViceSurfaceElevated,
+                contentColor = accentColor,
+                indicator = { tabPositions ->
+                    if (selectedTab in tabPositions.indices) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = accentColor
+                        )
+                    }
+                }
+            ) {
+                tabs.forEachIndexed { idx, title ->
+                    Tab(
+                        selected = selectedTab == idx,
+                        onClick = { onSelectTab(idx) },
+                        selectedContentColor = accentColor,
+                        unselectedContentColor = Color.White.copy(alpha = 0.72f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = labelFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioPreviewTopBar(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    cash: Int,
+    isNight: Boolean,
+    backTestTag: String,
+    onBack: () -> Unit,
+    onToggleNight: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
+                    .testTag(backTestTag)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć", tint = Color.White)
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.74f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onToggleNight,
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
+            ) {
+                Icon(
+                    imageVector = if (isNight) Icons.Default.NightsStay else Icons.Default.WbSunny,
+                    contentDescription = "Oświetlenie",
+                    tint = SunsetGold
+                )
+            }
+            Surface(
+                color = ViceNightBg.copy(alpha = 0.8f),
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MintCash)
+            ) {
+                Text(
+                    text = "$$cash",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MintCash,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,7 +310,7 @@ fun GarageStudioScreen(
             .background(ViceNightBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        val isWide = maxWidth > 680.dp
+        val isSideBySide = maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 480.dp)
 
         val previewPane: @Composable (Modifier) -> Unit = { mod ->
             Box(modifier = mod) {
@@ -132,77 +321,28 @@ fun GarageStudioScreen(
                     isNight = isNight,
                     modifier = Modifier.fillMaxSize()
                 )
-                // Top Bar over 3D Preview
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
-                                .testTag("garage_back_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć", tint = Color.White)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text("WARSZTAT 3D", style = MaterialTheme.typography.headlineMedium, color = NeonCyan)
-                            Text("Przeciągnij, aby obrócić pojazd", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { isNight = !isNight },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = if (isNight) Icons.Default.NightsStay else Icons.Default.WbSunny,
-                                contentDescription = "Oświetlenie",
-                                tint = SunsetGold
-                            )
-                        }
-                        Surface(
-                            color = ViceNightBg.copy(alpha = 0.8f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MintCash)
-                        ) {
-                            Text(
-                                text = "$$cash",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MintCash,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
+                StudioPreviewTopBar(
+                    title = "WARSZTAT 3D",
+                    subtitle = "Przeciągnij, aby obrócić pojazd",
+                    accentColor = NeonCyan,
+                    cash = cash,
+                    isNight = isNight,
+                    backTestTag = "garage_back_button",
+                    onBack = onBack,
+                    onToggleNight = { isNight = !isNight }
+                )
             }
         }
 
         val controlsPane: @Composable (Modifier) -> Unit = { mod ->
             Surface(color = ViceSurface, modifier = mod) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    TabRow(
-                        selectedTabIndex = selectedTab,
-                        containerColor = ViceSurfaceElevated,
-                        contentColor = NeonCyan
-                    ) {
-                        listOf("Modele", "Lakier", "Tuning", "Osiągi").forEachIndexed { idx, title ->
-                            Tab(
-                                selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
-                                text = { Text(title, style = MaterialTheme.typography.labelLarge) }
-                            )
-                        }
-                    }
+                    ResponsiveStudioTabBar(
+                        tabs = listOf("Modele", "Lakier", "Tuning", "Osiągi"),
+                        selectedTab = selectedTab,
+                        accentColor = NeonCyan,
+                        onSelectTab = { selectedTab = it }
+                    )
 
                     Column(
                         modifier = Modifier
@@ -227,24 +367,41 @@ fun GarageStudioScreen(
                                             .clickable { onSelectOrBuyVehicle(v.model) }
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column {
-                                                Text(v.model.displayName, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                                Text(v.model.category, style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = v.model.displayName,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = v.model.category,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = NeonCyan,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
+                                            Spacer(Modifier.width(8.dp))
                                             if (v.unlocked) {
                                                 Text(
                                                     text = if (selected) "AKTYWNE" else "WYBIERZ",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = if (selected) MintCash else Color.White
+                                                    color = if (selected) MintCash else Color.White,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             } else {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Icon(Icons.Default.Lock, contentDescription = null, tint = SunsetGold, modifier = Modifier.size(16.dp))
-                                                    Text("$${v.model.price}", style = MaterialTheme.typography.labelLarge, color = SunsetGold)
+                                                    Text("$${v.model.price}", style = MaterialTheme.typography.labelLarge, color = SunsetGold, maxLines = 1, softWrap = false)
                                                 }
                                             }
                                         }
@@ -333,21 +490,26 @@ fun GarageStudioScreen(
                             .testTag("garage_drive_out_button"),
                         colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = ViceNightBg)
                     ) {
-                        Text("WYJEDŹ NA ULICE MIASTA", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "WYJEDŹ NA ULICE MIASTA",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
 
-        if (isWide) {
+        if (isSideBySide) {
             Row(modifier = Modifier.fillMaxSize()) {
-                previewPane(Modifier.weight(1.1f).fillMaxHeight())
+                previewPane(Modifier.weight(1.05f).fillMaxHeight())
                 controlsPane(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                previewPane(Modifier.weight(0.95f).fillMaxWidth())
-                controlsPane(Modifier.weight(1.15f).fillMaxWidth())
+                previewPane(Modifier.weight(0.88f).fillMaxWidth())
+                controlsPane(Modifier.weight(1.12f).fillMaxWidth())
             }
         }
     }
@@ -375,7 +537,7 @@ fun WardrobeStudioScreen(
             .background(ViceNightBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        val isWide = maxWidth > 680.dp
+        val isSideBySide = maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 480.dp)
 
         val previewPane: @Composable (Modifier) -> Unit = { mod ->
             Box(modifier = mod) {
@@ -386,76 +548,28 @@ fun WardrobeStudioScreen(
                     isNight = isNight,
                     modifier = Modifier.fillMaxSize()
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
-                                .testTag("wardrobe_back_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć", tint = Color.White)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text("GARDEROBA 3D", style = MaterialTheme.typography.headlineMedium, color = NeonMagenta)
-                            Text("Przeciągnij, aby obejrzeć postać", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { isNight = !isNight },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(ViceNightBg.copy(alpha = 0.72f), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = if (isNight) Icons.Default.NightsStay else Icons.Default.WbSunny,
-                                contentDescription = "Oświetlenie",
-                                tint = SunsetGold
-                            )
-                        }
-                        Surface(
-                            color = ViceNightBg.copy(alpha = 0.8f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MintCash)
-                        ) {
-                            Text(
-                                text = "$$cash",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MintCash,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
+                StudioPreviewTopBar(
+                    title = "GARDEROBA 3D",
+                    subtitle = "Przeciągnij, aby obejrzeć postać",
+                    accentColor = NeonMagenta,
+                    cash = cash,
+                    isNight = isNight,
+                    backTestTag = "wardrobe_back_button",
+                    onBack = onBack,
+                    onToggleNight = { isNight = !isNight }
+                )
             }
         }
 
         val controlsPane: @Composable (Modifier) -> Unit = { mod ->
             Surface(color = ViceSurface, modifier = mod) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    TabRow(
-                        selectedTabIndex = selectedTab,
-                        containerColor = ViceSurfaceElevated,
-                        contentColor = NeonMagenta
-                    ) {
-                        listOf("Wygląd", "Ubranie", "Akcesoria", "Atrybuty").forEachIndexed { idx, title ->
-                            Tab(
-                                selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
-                                text = { Text(title, style = MaterialTheme.typography.labelLarge) }
-                            )
-                        }
-                    }
+                    ResponsiveStudioTabBar(
+                        tabs = listOf("Wygląd", "Ubranie", "Akcesoria", "Atrybuty"),
+                        selectedTab = selectedTab,
+                        accentColor = NeonMagenta,
+                        onSelectTab = { selectedTab = it }
+                    )
 
                     Column(
                         modifier = Modifier
@@ -555,21 +669,26 @@ fun WardrobeStudioScreen(
                             .testTag("wardrobe_play_button"),
                         colors = ButtonDefaults.buttonColors(containerColor = NeonMagenta, contentColor = Color.White)
                     ) {
-                        Text("WEJDŹ DO MIASTA", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "WEJDŹ DO MIASTA",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
 
-        if (isWide) {
+        if (isSideBySide) {
             Row(modifier = Modifier.fillMaxSize()) {
-                previewPane(Modifier.weight(1.1f).fillMaxHeight())
+                previewPane(Modifier.weight(1.05f).fillMaxHeight())
                 controlsPane(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                previewPane(Modifier.weight(0.95f).fillMaxWidth())
-                controlsPane(Modifier.weight(1.15f).fillMaxWidth())
+                previewPane(Modifier.weight(0.88f).fillMaxWidth())
+                controlsPane(Modifier.weight(1.12f).fillMaxWidth())
             }
         }
     }
